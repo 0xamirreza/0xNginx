@@ -51,20 +51,82 @@ class NginxManager:
                 continue
         return None, None
 
-    def run_command(self, command: List[str], check: bool = True) -> Tuple[bool, str]:
+    def run_command(self, command: List[str], check: bool = True, interactive: bool = False) -> Tuple[bool, str]:
         """Run a shell command and return success status and output"""
         try:
+            if interactive:
+                result = subprocess.run(command, check=check)
+                if check:
+                    return True, ""
+                return result.returncode == 0, ""
+
             result = subprocess.run(command, capture_output=True, text=True, check=check)
-            return True, result.stdout
+            if check:
+                return True, result.stdout
+
+            success = result.returncode == 0
+            output = result.stdout if result.stdout else result.stderr
+            return success, output
+
         except subprocess.CalledProcessError as e:
-            return False, e.stderr
+            error_msg = e.stderr if getattr(e, 'stderr', None) else str(e)
+            return False, error_msg
         except Exception as e:
             return False, str(e)
 
+    def is_command_available(self, command: str) -> bool:
+        """Check if a command exists on the system"""
+        success, _ = self.run_command(["which", command], check=False)
+        return success
+
     def check_editor_available(self, editor: str) -> bool:
         """Check if an editor is available on the system"""
-        success, _ = self.run_command(["which", editor], check=False)
+        return self.is_command_available(editor)
+
+    def is_package_installed(self, package: str) -> bool:
+        """Check if a Debian package is installed"""
+        success, _ = self.run_command(["dpkg", "-s", package], check=False)
         return success
+
+    def ensure_dependencies(self) -> bool:
+        """Ensure nginx and certbot packages are available"""
+        packages_to_install = []
+
+        if not self.is_command_available("nginx"):
+            packages_to_install.append("nginx")
+
+        if not self.is_command_available("certbot"):
+            packages_to_install.extend(["certbot", "python3-certbot-nginx"])
+        elif not self.is_package_installed("python3-certbot-nginx"):
+            packages_to_install.append("python3-certbot-nginx")
+
+        # Remove duplicates while preserving order
+        if packages_to_install:
+            packages_to_install = list(dict.fromkeys(packages_to_install))
+
+        if not packages_to_install:
+            return True
+
+        if not self.is_command_available("apt-get"):
+            print("❌ 'apt-get' is not available. Please install the following packages manually:")
+            print(f"   {' '.join(packages_to_install)}")
+            return False
+
+        print("🔧 Installing missing dependencies: " + ' '.join(packages_to_install))
+
+        update_success, _ = self.run_command(["apt-get", "update"], interactive=True)
+        if not update_success:
+            print("❌ Failed to update package list. Please check your package manager configuration.")
+            return False
+
+        install_cmd = ["apt-get", "install", "-y"] + packages_to_install
+        install_success, _ = self.run_command(install_cmd, interactive=True)
+        if not install_success:
+            print("❌ Failed to install required packages. Please resolve the issues above and try again.")
+            return False
+
+        print("✅ Dependencies installed successfully.")
+        return True
 
     def check_nginx_status(self) -> bool:
         """Check if nginx is running"""
@@ -1545,10 +1607,10 @@ class NginxManager:
             print(f"Setting up SSL for {selected_domain} and www.{selected_domain}")
             success, _ = self.run_command([
                 "certbot", "--nginx", "-d", selected_domain, "-d", f"www.{selected_domain}"
-            ])
+            ], interactive=True)
         else:
             print(f"Setting up SSL for {selected_domain}")
-            success, _ = self.run_command(["certbot", "--nginx", "-d", selected_domain])
+            success, _ = self.run_command(["certbot", "--nginx", "-d", selected_domain], interactive=True)
         
         if success:
             self.test_and_reload_nginx("SSL setup completed")
@@ -1895,6 +1957,8 @@ def main():
         sys.exit(1)
     
     manager = NginxManager()
+    if not manager.ensure_dependencies():
+        sys.exit(1)
     try:
         manager.main_menu()
     except KeyboardInterrupt:

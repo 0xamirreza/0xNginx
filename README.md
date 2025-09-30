@@ -15,6 +15,7 @@ A powerful Python script for managing Nginx server blocks with an interactive me
 - 🔄 **Add/Remove Optimizations**: Dynamically add or remove features
 - 💾 **Persistent Settings**: Remembers your optimization preferences
 - 🛡️ **Backup System**: Automatic backups before making changes
+- 🧰 **Auto Dependency Setup**: Ensures required packages are installed before launch
 
 ## 🚀 New Features
 
@@ -24,6 +25,20 @@ A powerful Python script for managing Nginx server blocks with an interactive me
 - **Real-time Detection**: Shows currently configured optimizations
 - **Dynamic Updates**: Add new features or remove existing ones
 - **Persistent Memory**: Remembers your previous selections
+
+### Automatic Dependency Setup
+- **Package Checks**: Verifies `nginx`, `certbot`, and the nginx Certbot plugin
+- **One-click Install**: Runs `apt-get update` and installs missing packages automatically
+- **Guided Errors**: Prints manual installation instructions if `apt-get` is unavailable
+
+### Improved Certbot Integration
+- **Interactive Prompts**: Runs Certbot in interactive mode so its menu appears correctly
+- **Fallback Handling**: Keeps previous behavior when packages already exist
+
+## 🧪 Tested On
+
+- 🟠 **Ubuntu** 22.04 LTS & 24.04 LTS
+- 🔷 **Debian** 12 (Bookworm)
 
 ### Optimization Categories
 
@@ -172,6 +187,10 @@ server {
 - **Root/sudo privileges**
 - **Certbot** (for SSL functionality)
 - **Terminal** with arrow key support
+- **apt-get** (Debian/Ubuntu based systems) for automatic dependency installation
+- **Debian-based OS** (tested on Ubuntu 22.04/24.04 and Debian 12)
+
+> ℹ️ The script will attempt to install missing dependencies using `apt-get install nginx certbot python3-certbot-nginx`. Run it with `sudo` privileges so these steps can succeed.
 
 ## 🔧 Dependencies
 
@@ -274,7 +293,12 @@ If you encounter any issues or have questions:
 
 ## 🎉 Changelog
 
-### v2.0.0 (Current)
+### v2.5.3 (Current)
+- ✅ Automatic dependency installation (`apt-get`) and dependency checks
+- ✅ Certbot runs in interactive mode so prompts are visible
+- ✅ General stability improvements and documentation updates
+
+### v2.0.0
 - ✅ Complete Python rewrite from bash
 - ✅ Interactive optimization system
 - ✅ Smart duplicate detection
